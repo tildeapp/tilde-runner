@@ -19,11 +19,12 @@ networks:
       - temp.4d4f16c61d89ec64e760039c4ec50717.r2.cloudflarestorage.com
       # TDE-559: the runner calls each tool's provider itself, so what a person asks a tool never passes
       # through Supabase: Search and read_source (Parallel), Places (Brave), Weather (Open-Meteo),
-      # Sports (ESPN), and connected apps (Composio).
+      # Sports (ESPN), and connected apps (Composio). TDE-902: ESPN's site.api host refuses the
+      # enclave, so Sports asks the same scoreboards from site.web.api.
       - api.parallel.ai
       - api.search.brave.com
       - api.open-meteo.com
-      - site.api.espn.com
+      - site.web.api.espn.com
       - backend.composio.dev
 
 # The persistent disk ("Tilde Runner Disk", attached to the `disk` mount) is encrypted inside the
@@ -41,7 +42,7 @@ volumes:
 
 containers:
   - name: tilde-runner
-    image: ghcr.io/tildeapp/tilde-runner@sha256:05ca81502f88ef830d884683a8f30931b35eb50bd202a145301829303d2e60de
+    image: ghcr.io/tildeapp/tilde-runner@sha256:9b864f62830e685ebd9f0ce496c5782711a7b63c77fce1bfb5163862e1ec7b24
     command: [hosted]
     user: "10001:10001"
     read_only: true
