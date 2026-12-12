@@ -17,6 +17,14 @@ networks:
       # TDE-703: Composio hands a connector's file back as a presigned link to its storage; the runner
       # reads the file itself so the link never reaches the model.
       - temp.4d4f16c61d89ec64e760039c4ec50717.r2.cloudflarestorage.com
+      # TDE-559: the runner calls each tool's provider itself, so what a person asks a tool never passes
+      # through Supabase: Search and read_source (Parallel), Places (Brave), Weather (Open-Meteo),
+      # Sports (ESPN), and connected apps (Composio).
+      - api.parallel.ai
+      - api.search.brave.com
+      - api.open-meteo.com
+      - site.api.espn.com
+      - backend.composio.dev
 
 # The persistent disk ("Tilde Runner Disk", attached to the `disk` mount) is encrypted inside the
 # enclave with a secret this keyserver releases to approved releases only; the enclave never
@@ -33,7 +41,7 @@ volumes:
 
 containers:
   - name: tilde-runner
-    image: ghcr.io/tildeapp/tilde-runner@sha256:51b0a86aa892601a0c13de2c2df9279696ae22e50d9900d4b50ae68ed290f265
+    image: ghcr.io/tildeapp/tilde-runner@sha256:e4d87ca07e2e395403022c356e42a9e4e6ec4f243b53b88d9bb28c142f1c6796
     command: [hosted]
     user: "10001:10001"
     read_only: true
@@ -44,6 +52,9 @@ containers:
       - TILDE_RUNNER_CONFIG
       - TINFOIL_API_KEY
       - RESEND_API_KEY
+      - PARALLEL_API_KEY
+      - BRAVE_API_KEY
+      - COMPOSIO_API_KEY
     tmpfs:
       /state: "size=128m,mode=0700,uid=10001,gid=10001"
     volumes:
