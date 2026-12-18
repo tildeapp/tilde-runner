@@ -42,7 +42,7 @@ volumes:
 
 containers:
   - name: tilde-runner
-    image: ghcr.io/tildeapp/tilde-runner@sha256:242bfc50d1980287213f8bc305d89f69aeee7195543f5673a0898cf8cf4add38
+    image: ghcr.io/tildeapp/tilde-runner@sha256:4569c41c3394cfd0d157c47d8c6e78dd8bffd693f5ecf84637832d5a172e9d09
     command: [hosted]
     user: "10001:10001"
     read_only: true
