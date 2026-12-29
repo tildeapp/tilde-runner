@@ -52,7 +52,6 @@ containers:
     networks: [backend]
     env:
       - TILDE_RUNNER_STATE: "/state/runner"
-      - TILDE_RUNNER_FALLBACK: "1"
     secrets:
       - TILDE_RUNNER_CONFIG
       - TINFOIL_API_KEY
