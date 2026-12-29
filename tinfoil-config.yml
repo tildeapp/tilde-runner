@@ -23,6 +23,9 @@ networks:
       # enclave, so Sports asks the same scoreboards from site.web.api.
       - api.parallel.ai
       - api.search.brave.com
+      # TDE-965: Pictures (Brave). The runner looks at the thumbnails a picture search found before it places
+      # one, always from Brave's own copies, never from the site a picture is on.
+      - imgs.search.brave.com
       - api.open-meteo.com
       - site.web.api.espn.com
       - backend.composio.dev
@@ -42,13 +45,14 @@ volumes:
 
 containers:
   - name: tilde-runner
-    image: ghcr.io/tildeapp/tilde-runner@sha256:638bf0a516c443c9ae5b52b20d05688d603871350c473680f4eb8f16551986b3
+    image: ghcr.io/tildeapp/tilde-runner@sha256:24f0a4c4b33a3eb48b1b0f374f1ad51ddd151d4d3e8cc6d8c600cffcecb58163
     command: [hosted]
     user: "10001:10001"
     read_only: true
     networks: [backend]
     env:
       - TILDE_RUNNER_STATE: "/state/runner"
+      - TILDE_RUNNER_FALLBACK: "1"
     secrets:
       - TILDE_RUNNER_CONFIG
       - TINFOIL_API_KEY
