@@ -1,0 +1,5 @@
+[toolchain]
+# The runner's toolchain (runner/rust/rust-toolchain.toml).
+channel = "1.98.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

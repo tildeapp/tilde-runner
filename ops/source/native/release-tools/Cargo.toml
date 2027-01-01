@@ -1,0 +1,48 @@
+[package]
+name = "release-tools"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+description = "Signs and verifies Tilde's approved-releases lists, and checks the live runner as the apps do"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# Every rule of the approved-releases list, shared with the runner and the apps.
+tilde-trust = { path = "../../runner/rust/crates/tilde-trust" }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# The version runner/rust/Cargo.toml pins.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
+getrandom = { version = "0.3", features = ["std"] }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
+
+# Tinfoil's client at the pin the apps' gateway uses (runner/rust/fetch_sdk.py), and the runtime it needs.
+tinfoil = { path = "../../runner/rust/build/sdk/crates/client", default-features = false, optional = true }
+tokio = { version = "1", default-features = false, features = ["rt", "time"], optional = true }
+
+[features]
+default = ["attest"]
+# `attest verify` and `attest get`. The signer is built without it (runner/ops/release/lib.sh), so the process that
+# reads the approval seed links no network code.
+attest = ["dep:tinfoil", "dep:tokio"]
+
+[dev-dependencies]
+# Builds the answers of the tests' stand-in enclave.
+http = "1"
+
+[profile.release]
+strip = "symbols"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
+
+# Its own workspace, so it never joins another crate's lockfile or target directory.
+[workspace]

@@ -10,11 +10,13 @@
 #   uptime_check.sh health HEALTH [--pre-r1]
 #   uptime_check.sh host HOST HEALTH --route-out FILE
 #   uptime_check.sh identity IDENTITY
-#   uptime_check.sh approval-key
+#
+# RELEASE_TOOLS names the built release tool (native/release-tools), which verifies the lists; KEY defaults to the
+# approval key compiled into it.
 #
 # LIST is the signed approved-releases envelope; DOC is the document `list` verified out of it. LIST_V2
 # is the format v2 list that app builds reading v2 fetch instead; DOC_V2 is its verified document.
-# ATTESTATION is `attest verify` output (native/runner-client/cmd/attest). HEALTH, HOST and IDENTITY
+# ATTESTATION is `release-tools attest verify` output. HEALTH, HOST and IDENTITY
 # are the bodies `attest get` printed for /health, /host and the pairing identity document.
 #
 # The destination repository's Actions logs are public: /host and the identity document carry host,
@@ -24,7 +26,6 @@ set -euo pipefail
 readonly RUNNER_REPO="tildeapp/tilde-runner"
 readonly ROUTER_REPO="tinfoilsh/confidential-model-router"
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 failures=0
 
 error() {
@@ -41,35 +42,8 @@ finish() {
 }
 usage() { die "usage: uptime_check.sh $1 … (see the header of uptime_check.sh)"; }
 
-# The verifier and the compiled approval key come from the Tilde repository (runner/ops beside
-# native/runner-client) or, in tildeapp/tilde-runner, from the copy mirror_uptime.sh wrote under
-# ops/approved-releases.
-module_dir() {
-  if [ -f "$here/../../native/runner-client/go.mod" ]; then
-    echo "$here/../../native/runner-client"
-  elif [ -f "$here/approved-releases/go.mod" ]; then
-    echo "$here/approved-releases"
-  else
-    die "No approved-releases verifier beside $here"
-  fi
-}
-
-approval_key() {
-  local transport="$here/../../native/runner-client/internal/transport/transport.go"
-  local mirrored="$here/approved-releases/approval-public-key"
-  if [ -f "$transport" ]; then
-    sed -n 's/^[[:space:]]*ApprovalPublicKey[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$transport"
-  elif [ -f "$mirrored" ]; then
-    tr -d '[:space:]' <"$mirrored"
-  fi
-}
-
-verifier() {
-  if [ -n "${APPROVED_RELEASES_BIN:-}" ]; then
-    "$APPROVED_RELEASES_BIN" "$@"
-  else
-    go -C "$(module_dir)" run ./cmd/approved-releases "$@"
-  fi
+require_release_tools() {
+  [ -x "${RELEASE_TOOLS:-}" ] || die "RELEASE_TOOLS does not name a built release tool (script/build_release_tools.sh)"
 }
 
 cmd_list() {
@@ -89,13 +63,11 @@ cmd_list() {
   done
   [ -n "$list" ] && [ -n "$out" ] || usage list
   [ -s "$list" ] || die "The approved-releases list is missing or empty"
-  # `go -C` runs the verifier from its module directory.
-  list="$(cd "$(dirname "$list")" && pwd)/$(basename "$list")"
-  [ -n "$pub" ] || pub="$(approval_key)"
-  [ -n "$pub" ] || die "ApprovalPublicKey is not set in native/runner-client/internal/transport/transport.go; no list can verify"
+  require_release_tools
+  [ -n "$pub" ] || pub="$("$RELEASE_TOOLS" approval-key)"
 
   local detail
-  if ! verifier verify -pub "$pub" -in "$list" >"$out" 2>"$out.err"; then
+  if ! "$RELEASE_TOOLS" verify -pub "$pub" -in "$list" >"$out" 2>"$out.err"; then
     detail="$(head -n 1 "$out.err")"
     rm -f "$out" "$out.err"
     die "The approved-releases list does not verify under the compiled approval key: ${detail:-no detail}"
@@ -153,16 +125,15 @@ cmd_list_v2() {
   [ -n "$list" ] && [ -n "$v1_doc" ] && [ -n "$out" ] || usage list-v2
   [ -s "$list" ] || die "The v2 approved-releases list is missing or empty"
   [ -s "$v1_doc" ] || die "No verified v1 document to compare the v2 list with"
-  list="$(cd "$(dirname "$list")" && pwd)/$(basename "$list")"
-  [ -n "$pub" ] || pub="$(approval_key)"
-  [ -n "$pub" ] || die "ApprovalPublicKey is not set in native/runner-client/internal/transport/transport.go; no list can verify"
+  require_release_tools
+  [ -n "$pub" ] || pub="$("$RELEASE_TOOLS" approval-key)"
 
   local format
   format="$(jq -r '.format // "none"' "$list" 2>/dev/null || echo unreadable)"
   [ "$format" = "tilde.approved-releases.v2" ] \
     || die "The v2 approved-releases list's format is $format, expected tilde.approved-releases.v2"
   local detail
-  if ! verifier verify -pub "$pub" -in "$list" >"$out" 2>"$out.err"; then
+  if ! "$RELEASE_TOOLS" verify -pub "$pub" -in "$list" >"$out" 2>"$out.err"; then
     detail="$(head -n 1 "$out.err")"
     rm -f "$out" "$out.err"
     die "The v2 approved-releases list does not verify under the compiled approval key: ${detail:-no detail}"
@@ -343,10 +314,5 @@ case "$command" in
   health) cmd_health "$@" ;;
   host) cmd_host "$@" ;;
   identity) cmd_identity "$@" ;;
-  approval-key)
-    key="$(approval_key)"
-    [ -n "$key" ] || die "ApprovalPublicKey is not set"
-    echo "$key"
-    ;;
-  *) die "usage: uptime_check.sh list|list-v2|release|router|health|host|identity|approval-key …" ;;
+  *) die "usage: uptime_check.sh list|list-v2|release|router|health|host|identity …" ;;
 esac
